@@ -537,11 +537,18 @@ static void XvCreatePasses(void)
 }
 extern int g_nativeCloseSeams;
 extern int gNativeSkipMaskHints;
+extern int gNativeEnginePlayerProfile[4];
+extern int NativeEngine_ParseProfile(const char *name);
 static void XvConfig(const char *section,const char *key,const char *value,void *context)
 {
     (void)context;
     if(!strcmp(section,"debug")){if(!strcmp(key,"self_test"))xvSelfTest=value[0]=='1';return;}
-    if(!strcmp(section,"gameplay")){if(!strcmp(key,"skip_mask_hints") && (!strcmp(value,"0") || !strcmp(value,"1")))gNativeSkipMaskHints=value[0]=='1';return;}
+    if(!strcmp(section,"gameplay"))
+    {
+        if(!strcmp(key,"skip_mask_hints") && (!strcmp(value,"0") || !strcmp(value,"1")))gNativeSkipMaskHints=value[0]=='1';
+        else if(!strncmp(key,"engine_p",8) && key[8]>='1' && key[8]<='4' && key[9]==0)gNativeEnginePlayerProfile[key[8]-'1']=NativeEngine_ParseProfile(value);
+        return;
+    }
     if(strcmp(section,"graphics"))return;
     // interpolation = 2 keeps menus, the hub, cutscenes and results at 30 FPS.
     if(!strcmp(key,"interpolation") && !strcmp(value,"2")){g_nativeHDEnableInterpolation=2;return;}
@@ -558,6 +565,8 @@ int NativeRenderer_InitialiseRender(char *name,int width,int height,int fullscre
 {
     (void)name;(void)width;(void)height;(void)fullscreen;
     NativeConfig_Read("game:/ctr360.ini",XvConfig,NULL);
+    Platform_Log("[gameplay] skip_mask_hints=%d engine_p1..p4=%d,%d,%d,%d (-1 = character default)\n",gNativeSkipMaskHints,
+        gNativeEnginePlayerProfile[0],gNativeEnginePlayerProfile[1],gNativeEnginePlayerProfile[2],gNativeEnginePlayerProfile[3]);
     VIDEO_MODE video={0};VdQueryVideoMode(&video);
     NativeHD_WidenSplitScreenHud();
     Platform_Log("[graphics] interpolation=%d steady=%d texture_filter=%d edge_aa=%d widescreen=%d close_seams=%d output=%ux%u%s self_test=%d screenshot=%d\n",

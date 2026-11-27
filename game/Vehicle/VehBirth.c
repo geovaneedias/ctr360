@@ -637,6 +637,38 @@ FoundModel:
 
 #undef VEH_BIRTH_MODEL_NAME_EQUALS
 
+#if defined(CTR_NATIVE)
+#include <string.h>
+/* Engine Selection (Turbocharged feature), set from ctr360.ini for now:
+ *   [gameplay]
+ *   engine_p1 = default | balanced | acceleration | speed | turning
+ * (engine_p2 .. engine_p4 for the other players). "default" keeps each
+ * character's own engine. Only human players are affected, never the AI. */
+int gNativeEnginePlayerProfile[4] = {-1, -1, -1, -1};
+
+int NativeEngine_ParseProfile(const char *name)
+{
+	if (!strcmp(name, "balanced")) return 0;
+	if (!strcmp(name, "acceleration") || !strcmp(name, "accel")) return 1;
+	if (!strcmp(name, "speed")) return 2;
+	if (!strcmp(name, "turning") || !strcmp(name, "turn")) return 3;
+	return -1;
+}
+
+static int NativeEngine_EffectiveProfile(int driverID, int characterEngine)
+{
+	struct GameTracker *gGT = sdata->gGT;
+	int profile;
+
+	if ((u32)driverID >= 4 || gGT == NULL || driverID >= gGT->numPlyrCurrGame)
+	{
+		return characterEngine;
+	}
+	profile = gNativeEnginePlayerProfile[driverID];
+	return (profile >= 0 && profile <= 3) ? profile : characterEngine;
+}
+#endif
+
 void VehBirth_SetConsts(struct Driver *driver)
 {
 	register struct MetaPhys *metaPhysBase CTR_PSX_REGISTER("$8");
@@ -646,10 +678,15 @@ void VehBirth_SetConsts(struct Driver *driver)
 	register u32 i CTR_PSX_REGISTER("$7");
 	struct MetaDataCHAR *characterMetadata;
 	register s16 *characterIDs;
+	int engineSelect;
 
 	i = 0;
 	characterMetadata = GAME_CHARACTER_METADATA;
 	characterIDs = GAME_CHARACTER_IDS;
+	engineSelect = characterMetadata[characterIDs[driver->driverID]].engineID;
+#if defined(CTR_NATIVE)
+	engineSelect = NativeEngine_EffectiveProfile(driver->driverID, engineSelect);
+#endif
 	VEH_LOAD_META_PHYS_BASE(metaPhysBase, metaPhysPage);
 	metaPhys = metaPhysBase;
 	metaPhysByteOffset = i;
@@ -664,7 +701,7 @@ void VehBirth_SetConsts(struct Driver *driver)
 		{
 		case 1:
 			driverFieldOffset = metaPhys->offset;
-			engineValueOffset = characterMetadata[characterIDs[driver->driverID]].engineID * sizeof(s32);
+			engineValueOffset = engineSelect * sizeof(s32);
 			engineValueOffset += metaPhysByteOffset;
 			metaPhysValue = (u8 *)((size_t)engineValueOffset + (size_t)metaPhysBase);
 			driverField = (u8 *)driver + driverFieldOffset;
@@ -679,7 +716,7 @@ void VehBirth_SetConsts(struct Driver *driver)
 
 		case 2:
 			driverFieldOffset = metaPhys->offset;
-			engineValueOffset = characterMetadata[characterIDs[driver->driverID]].engineID * sizeof(s32);
+			engineValueOffset = engineSelect * sizeof(s32);
 			engineValueOffset += metaPhysByteOffset;
 			metaPhysValue = (u8 *)((size_t)engineValueOffset + (size_t)metaPhysBase);
 			driverField = (u8 *)driver + driverFieldOffset;
@@ -692,7 +729,7 @@ void VehBirth_SetConsts(struct Driver *driver)
 
 		case 4:
 			driverFieldOffset = metaPhys->offset;
-			engineValueOffset = characterMetadata[characterIDs[driver->driverID]].engineID * sizeof(s32);
+			engineValueOffset = engineSelect * sizeof(s32);
 			engineValueOffset += metaPhysByteOffset;
 			metaPhysValue = (u8 *)((size_t)engineValueOffset + (size_t)metaPhysBase);
 			driverField = (u8 *)driver + driverFieldOffset;
