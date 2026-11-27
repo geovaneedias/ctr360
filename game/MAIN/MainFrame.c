@@ -929,6 +929,14 @@ void MainFrame_VisMemFullFrame(struct GameTracker *gGT, struct Level *level)
 // param2:
 //	0x00 - not interrupting a warppad load screen
 // 	0x01 - interrupting (CTR, Relic, or Crystal hints)
+#if defined(CTR_NATIVE)
+/* Skip Aku Aku / Uka Uka hint cutscenes (Turbocharged feature).
+ * 1 = skip (default here), 0 = original behaviour.
+ * ctr360.ini: [gameplay] skip_mask_hints = 0 turns it off.
+ * Skipped hints are still unlocked, so the Hints menu keeps them. */
+int gNativeSkipMaskHints = 1;
+#endif
+
 void MainFrame_RequestMaskHint(s16 hintId, s16 interruptWarpPad)
 {
 	struct GameTracker *gGT = sdata->gGT;
@@ -938,6 +946,19 @@ void MainFrame_RequestMaskHint(s16 hintId, s16 interruptWarpPad)
 #endif
 	if (((gGT->gameMode1 & PAUSE_ALL) == 0) && (sdata->AkuHint_RequestedHint == -1))
 	{
+#if defined(CTR_NATIVE)
+		if (gNativeSkipMaskHints)
+		{
+			// Unlock the hint without queuing the cutscene or freezing the driver.
+			UNLOCK_ADV_BIT(sdata->advProgress.rewards, (int)hintId + ADV_REWARD_FIRST_HINT);
+			if (hintId == ADV_MASK_HINT_ID_WELCOME_TO_ARENA)
+			{
+				UNLOCK_ADV_BIT(sdata->advProgress.rewards, ADV_REWARD_HINT_USING_WARP_PAD);
+				UNLOCK_ADV_BIT(sdata->advProgress.rewards, ADV_REWARD_HINT_MAP_INFORMATION);
+			}
+			return;
+		}
+#endif
 		sdata->AkuAkuHintState = 1;
 
 		gGT->drivers[0]->funcPtrs[DRIVER_FUNC_INIT] = VehPhysProc_FreezeEndEvent_Init;
