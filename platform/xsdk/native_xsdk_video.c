@@ -536,10 +536,12 @@ static void XvCreatePasses(void)
     }
 }
 extern int g_nativeCloseSeams;
+extern int gNativeSkipMaskHints;
 static void XvConfig(const char *section,const char *key,const char *value,void *context)
 {
     (void)context;
     if(!strcmp(section,"debug")){if(!strcmp(key,"self_test"))xvSelfTest=value[0]=='1';return;}
+    if(!strcmp(section,"gameplay")){if(!strcmp(key,"skip_mask_hints") && (!strcmp(value,"0") || !strcmp(value,"1")))gNativeSkipMaskHints=value[0]=='1';return;}
     if(strcmp(section,"graphics"))return;
     // interpolation = 2 keeps menus, the hub, cutscenes and results at 30 FPS.
     if(!strcmp(key,"interpolation") && !strcmp(value,"2")){g_nativeHDEnableInterpolation=2;return;}
