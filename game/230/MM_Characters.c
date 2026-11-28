@@ -830,6 +830,141 @@ void MM_Characters_HideDrivers(void)
 	return;
 }
 
+#if defined(CTR_NATIVE)
+#include <stdio.h>
+/* Engine Selection menu (Turbocharged feature).
+ * After a player confirms a character, Left/Right picks the engine, Cross
+ * confirms and Triangle/Square goes back to the character. The choice feeds
+ * gNativeEnginePlayerProfile (see VehBirth.c). Turn the menu off with
+ * ctr360.ini:  [gameplay]  engine_menu = 0 */
+extern int gNativeEnginePlayerProfile[4];
+int gNativeEngineMenuEnabled = 1;
+
+enum
+{
+	MM_ENGINE_STAGE_CHARACTER = 0,
+	MM_ENGINE_STAGE_ENGINE = 1,
+	MM_ENGINE_STAGE_READY = 2
+};
+
+static u8 s_engineStage[4];
+static s8 s_engineChoice[4]; /* -1 = the character's own engine, 0..3 = engine class */
+
+static const char *MM_Characters_EngineName(int choice)
+{
+	switch (choice)
+	{
+	case 0:
+		return "Balanced";
+	case 1:
+		return "Acceleration";
+	case 2:
+		return "Speed";
+	case 3:
+		return "Turning";
+	default:
+		return "Default";
+	}
+}
+
+/* Runs once per menu frame, before the original input code, and swallows the
+ * buttons the engine step uses so the original code never sees them. */
+static void MM_Characters_EngineMenuUpdate(void)
+{
+	int p;
+	int count;
+	u32 taps;
+
+	if (!gNativeEngineMenuEnabled)
+	{
+		return;
+	}
+
+	if (MM_CHARACTER_SELECT_MENU_STATE == ENTERING_MENU)
+	{
+		for (p = 0; p < 4; p++)
+		{
+			s_engineStage[p] = MM_ENGINE_STAGE_CHARACTER;
+			s_engineChoice[p] = (s8)gNativeEnginePlayerProfile[p];
+		}
+		return;
+	}
+	if (MM_CHARACTER_SELECT_MENU_STATE != IN_MENU)
+	{
+		return;
+	}
+
+	count = GAME_TRACKER->numPlyrNextGame;
+	if (count > 4)
+	{
+		count = 4;
+	}
+	for (p = 0; p < count; p++)
+	{
+		taps = MM_GAME_BUTTON_TAPS[p];
+
+		if (((MM_CHARACTER_SELECT_FLAGS >> p) & 1) != 0)
+		{
+			s_engineStage[p] = MM_ENGINE_STAGE_READY;
+			continue;
+		}
+		if (s_engineStage[p] == MM_ENGINE_STAGE_READY)
+		{
+			// Back un-readied this player: return to the engine step
+			s_engineStage[p] = MM_ENGINE_STAGE_ENGINE;
+		}
+
+		if (s_engineStage[p] == MM_ENGINE_STAGE_CHARACTER)
+		{
+			if ((taps & MM_CHARACTER_SELECT_INPUT_CONFIRM) != 0)
+			{
+				s_engineStage[p] = MM_ENGINE_STAGE_ENGINE;
+				MM_GAME_BUTTON_TAPS[p] = taps & ~(u32)MM_CHARACTER_SELECT_INPUT_CONFIRM;
+				OtherFX_Play(1, 1);
+			}
+			continue;
+		}
+
+		// Engine step
+		if ((taps & (BTN_LEFT | BTN_RIGHT)) != 0)
+		{
+			int slot = s_engineChoice[p] + 1; // 0 = Default, 1..4 = the four classes
+			slot += ((taps & BTN_LEFT) != 0) ? 4 : 1;
+			s_engineChoice[p] = (s8)((slot % 5) - 1);
+			OtherFX_Play(0, 1);
+		}
+		if ((taps & MM_CHARACTER_SELECT_INPUT_CONFIRM) != 0)
+		{
+			gNativeEnginePlayerProfile[p] = s_engineChoice[p];
+			s_engineStage[p] = MM_ENGINE_STAGE_READY;
+			// Leave Confirm so the original code locks the character in.
+			MM_GAME_BUTTON_TAPS[p] = taps & (u32)MM_CHARACTER_SELECT_INPUT_CONFIRM;
+		}
+		else
+		{
+			if ((taps & MM_CHARACTER_SELECT_INPUT_BACK) != 0)
+			{
+				s_engineStage[p] = MM_ENGINE_STAGE_CHARACTER;
+				OtherFX_Play(2, 1);
+			}
+			MM_GAME_BUTTON_TAPS[p] = 0;
+		}
+	}
+}
+
+static void MM_Characters_EngineMenuDrawLabel(int player, s32 x, s32 y)
+{
+	char text[40];
+
+	if (!gNativeEngineMenuEnabled || player < 0 || player > 3 || s_engineStage[player] == MM_ENGINE_STAGE_CHARACTER)
+	{
+		return;
+	}
+	sprintf(text, "ENGINE: %s", MM_Characters_EngineName(s_engineChoice[player]));
+	DecalFont_DrawLine(text, x, y, FONT_SMALL, (JUSTIFY_CENTER | ORANGE));
+}
+#endif
+
 static inline u8 MM_Characters_ScaleColor(u8 color)
 {
 	return (u8)((int)((u32)color << 2) / 5);
@@ -852,6 +987,9 @@ void MM_Characters_MenuProc(struct RectMenu *unused)
 
 
 	(void)unused;
+#if defined(CTR_NATIVE)
+	MM_Characters_EngineMenuUpdate();
+#endif
 
 
 	for (playerIndex = 0; playerIndex < MM_CHARACTER_SELECT_MAX_PLAYERS; playerIndex++)
@@ -1513,6 +1651,9 @@ outerPlayerLoopComplete:
 
 				// draw string
 				DecalFont_DrawLine(*characterNameSlot, namePosX, namePosY, fontType, (JUSTIFY_CENTER | ORANGE));
+#if defined(CTR_NATIVE)
+				MM_Characters_EngineMenuDrawLabel(menuPlayerIndex, namePosX, nameBaseY + 3);
+#endif
 			}
 
 			// spin the character
