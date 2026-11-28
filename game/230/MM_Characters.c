@@ -834,7 +834,8 @@ void MM_Characters_HideDrivers(void)
 #include <stdio.h>
 /* Engine Selection menu (Turbocharged feature).
  * After a player confirms a character, Left/Right picks the engine, Cross
- * confirms and Triangle/Square goes back to the character. The choice feeds
+ * confirms and Triangle/Square goes back to the character. The menu starts on
+ * the character's own engine. The choice feeds
  * gNativeEnginePlayerProfile (see VehBirth.c). Turn the menu off with
  * ctr360.ini:  [gameplay]  engine_menu = 0 */
 extern int gNativeEnginePlayerProfile[4];
@@ -848,7 +849,7 @@ enum
 };
 
 static u8 s_engineStage[4];
-static s8 s_engineChoice[4]; /* -1 = the character's own engine, 0..3 = engine class */
+static s8 s_engineChoice[4]; /* engine class 0..3 (Balanced, Acceleration, Speed, Turning) */
 
 static const char *MM_Characters_EngineName(int choice)
 {
@@ -863,7 +864,7 @@ static const char *MM_Characters_EngineName(int choice)
 	case 3:
 		return "Turning";
 	default:
-		return "Default";
+		return "Balanced";
 	}
 }
 
@@ -885,7 +886,7 @@ static void MM_Characters_EngineMenuUpdate(void)
 		for (p = 0; p < 4; p++)
 		{
 			s_engineStage[p] = MM_ENGINE_STAGE_CHARACTER;
-			s_engineChoice[p] = (s8)gNativeEnginePlayerProfile[p];
+			s_engineChoice[p] = 0;
 		}
 		return;
 	}
@@ -919,6 +920,8 @@ static void MM_Characters_EngineMenuUpdate(void)
 			if ((taps & MM_CHARACTER_SELECT_INPUT_CONFIRM) != 0)
 			{
 				s_engineStage[p] = MM_ENGINE_STAGE_ENGINE;
+				// Start on the engine the highlighted character really has.
+				s_engineChoice[p] = (s8)(GAME_CHARACTER_METADATA[GAME_CHARACTER_IDS[p]].engineID & 3);
 				MM_GAME_BUTTON_TAPS[p] = taps & ~(u32)MM_CHARACTER_SELECT_INPUT_CONFIRM;
 				OtherFX_Play(1, 1);
 			}
@@ -928,9 +931,8 @@ static void MM_Characters_EngineMenuUpdate(void)
 		// Engine step
 		if ((taps & (BTN_LEFT | BTN_RIGHT)) != 0)
 		{
-			int slot = s_engineChoice[p] + 1; // 0 = Default, 1..4 = the four classes
-			slot += ((taps & BTN_LEFT) != 0) ? 4 : 1;
-			s_engineChoice[p] = (s8)((slot % 5) - 1);
+			int slot = s_engineChoice[p] + (((taps & BTN_LEFT) != 0) ? 3 : 1);
+			s_engineChoice[p] = (s8)(slot & 3);
 			OtherFX_Play(0, 1);
 		}
 		if ((taps & MM_CHARACTER_SELECT_INPUT_CONFIRM) != 0)

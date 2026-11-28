@@ -71,6 +71,118 @@ void CS_Garage_ZoomOut(s16 zoomState)
 	}
 }
 
+#if defined(CTR_NATIVE)
+#include <stdio.h>
+/* Engine Selection in the Adventure garage (Turbocharged feature): after the
+ * first Confirm on a character, Left/Right picks the engine, Confirm keeps it
+ * and Triangle/Square goes back. Starts on the character's own engine and the
+ * stat bars follow the choice. Off with ctr360.ini [gameplay] engine_menu = 0. */
+extern int gNativeEnginePlayerProfile[4];
+extern int gNativeEngineMenuEnabled;
+
+enum
+{
+	GARAGE_ENGINE_CHARACTER = 0,
+	GARAGE_ENGINE_SELECT = 1,
+	GARAGE_ENGINE_LOCKED = 2
+};
+
+static u8 s_garageEngineStage = GARAGE_ENGINE_CHARACTER;
+static s8 s_garageEngineChoice;
+
+static const char *CS_Garage_EngineName(int engine)
+{
+	switch (engine)
+	{
+	case 1:
+		return "Acceleration";
+	case 2:
+		return "Speed";
+	case 3:
+		return "Turning";
+	default:
+		return "Balanced";
+	}
+}
+
+/* Engine whose stats the garage shows for a character. */
+static int CS_Garage_StatEngine(int characterID)
+{
+	if (gNativeEngineMenuEnabled && (s_garageEngineStage != GARAGE_ENGINE_CHARACTER))
+	{
+		return s_garageEngineChoice;
+	}
+	return GAME_CHARACTER_METADATA[characterID].engineID;
+}
+
+/* Returns 1 when the garage must ignore this frame's input. */
+static int CS_Garage_EngineUpdate(void)
+{
+	u32 tap = GAME_ANY_PLAYER_TAP;
+
+	if (!gNativeEngineMenuEnabled)
+	{
+		return 0;
+	}
+	if ((s_garageEngineStage == GARAGE_ENGINE_LOCKED) && (CS_GARAGE_SELECTED == 0))
+	{
+		// Back un-selected the character: return to the engine step.
+		s_garageEngineStage = GARAGE_ENGINE_SELECT;
+	}
+	if (s_garageEngineStage == GARAGE_ENGINE_LOCKED)
+	{
+		return 0;
+	}
+
+	if (s_garageEngineStage == GARAGE_ENGINE_CHARACTER)
+	{
+		if ((CS_GARAGE_SELECTED == 0) && ((tap & GARAGE_INPUT_CONFIRM) != 0) && ((CS_BUTTONS_HOLD & GARAGE_INPUT_HORIZONTAL) == 0))
+		{
+			s_garageEngineStage = GARAGE_ENGINE_SELECT;
+			s_garageEngineChoice = (s8)(GAME_CHARACTER_METADATA[CS_GARAGE_CHARACTERS[CS_GARAGE_CURRENT]].engineID & 3);
+			OtherFX_Play(1, 1);
+			return 1;
+		}
+		return 0;
+	}
+
+	// Engine step
+	if ((tap & GARAGE_INPUT_HORIZONTAL) != 0)
+	{
+		s_garageEngineChoice = (s8)((s_garageEngineChoice + (((tap & BTN_LEFT) != 0) ? 3 : 1)) & 3);
+		OtherFX_Play(0, 1);
+	}
+	if ((tap & GARAGE_INPUT_CONFIRM) != 0)
+	{
+		gNativeEnginePlayerProfile[0] = s_garageEngineChoice;
+		s_garageEngineStage = GARAGE_ENGINE_LOCKED;
+		// Let the original code run its Confirm (selects the character).
+		return 0;
+	}
+	if ((tap & GARAGE_INPUT_BACK) != 0)
+	{
+		s_garageEngineStage = GARAGE_ENGINE_CHARACTER;
+		OtherFX_Play(2, 1);
+	}
+	return 1;
+}
+
+static void CS_Garage_EngineDrawLabel(s32 x, s32 y)
+{
+	char text[40];
+
+	if (!gNativeEngineMenuEnabled || (s_garageEngineStage == GARAGE_ENGINE_CHARACTER))
+	{
+		return;
+	}
+	sprintf(text, "ENGINE: %s", CS_Garage_EngineName(s_garageEngineChoice));
+	DecalFont_DrawLine(text, x, y, FONT_SMALL, (JUSTIFY_CENTER | ORANGE));
+}
+#define CS_GARAGE_STAT_ENGINE(id) CS_Garage_StatEngine(id)
+#else
+#define CS_GARAGE_STAT_ENGINE(id) (GAME_CHARACTER_METADATA[id].engineID)
+#endif
+
 void CS_Garage_MenuProc(struct RectMenu *menu)
 {
 	s32 garageFrames;
@@ -125,13 +237,13 @@ void CS_Garage_MenuProc(struct RectMenu *menu)
 
 				statBarLength = &CS_GARAGE_STAT_LENGTHS[i];
 
-				if (*statBarLength < *(s16 *)((GAME_CHARACTER_METADATA[*selectedID].engineID * 6 + i * 2) + (u8 *)targetBase))
+				if (*statBarLength < *(s16 *)((CS_GARAGE_STAT_ENGINE(*selectedID) * 6 + i * 2) + (u8 *)targetBase))
 				{
 					*statBarLength = *statBarLength + GARAGE_STAT_BAR_RATE;
 				}
-				if (*statBarLength > *(s16 *)((GAME_CHARACTER_METADATA[*selectedID].engineID * 6 + i * 2) + (u8 *)targetBase))
+				if (*statBarLength > *(s16 *)((CS_GARAGE_STAT_ENGINE(*selectedID) * 6 + i * 2) + (u8 *)targetBase))
 				{
-					*statBarLength = *(s16 *)((GAME_CHARACTER_METADATA[*selectedID].engineID * 6 + i * 2) + (u8 *)targetBase);
+					*statBarLength = *(s16 *)((CS_GARAGE_STAT_ENGINE(*selectedID) * 6 + i * 2) + (u8 *)targetBase);
 				}
 			}
 		}
@@ -156,7 +268,7 @@ void CS_Garage_MenuProc(struct RectMenu *menu)
 		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_ACCEL], statNamePosX, GARAGE_STAT_NAME_ACCEL_Y, FONT_BIG, JUSTIFY_RIGHT | LIME_GREEN);
 		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_TURN], statNamePosX, GARAGE_STAT_NAME_TURN_Y, FONT_BIG, JUSTIFY_RIGHT | BLUE);
 
-		engineID = GAME_CHARACTER_METADATA[CS_GARAGE_CHARACTERS[CS_GARAGE_CURRENT]].engineID;
+		engineID = CS_GARAGE_STAT_ENGINE(CS_GARAGE_CHARACTERS[CS_GARAGE_CURRENT]);
 		if (engineID == 3)
 		{
 			classStringIndex = 0;
@@ -286,6 +398,9 @@ void CS_Garage_MenuProc(struct RectMenu *menu)
 
 		// Draw 2D Menu rectangle background
 		RECTMENU_DrawInnerRect(&r, 4, GAME_TRACKER->backBuffer->otMem.uiOT);
+#if defined(CTR_NATIVE)
+		CS_Garage_EngineDrawLabel(classNamePosX, GARAGE_STAT_BOX_Y + GARAGE_STAT_BOX_HEIGHT + 3);
+#endif
 
 		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[GAME_CHARACTER_METADATA[CS_GARAGE_CHARACTERS[CS_GARAGE_CURRENT]].name_LNG_long], GARAGE_CHARACTER_NAME_X,
 		                   GARAGE_CHARACTER_NAME_Y, FONT_BIG, JUSTIFY_CENTER | ORANGE);
@@ -305,6 +420,14 @@ void CS_Garage_MenuProc(struct RectMenu *menu)
 		                     GARAGE_CHARACTER_ARROW_Y, &GAME_TRACKER->backBuffer->primMem, GAME_TRACKER->pushBuffer_UI.ptrOT,
 		                     ((Color *)CS_COLOR_POINTERS[arrowColor])[0], ((Color *)CS_COLOR_POINTERS[arrowColor])[1],
 		                     ((Color *)CS_COLOR_POINTERS[arrowColor])[2], ((Color *)CS_COLOR_POINTERS[arrowColor])[3], 0, GARAGE_CHARACTER_ARROW_SCALE, 0);
+
+#if defined(CTR_NATIVE)
+		if (CS_Garage_EngineUpdate())
+		{
+			RECTMENU_ClearInput();
+			goto update_garage_camera;
+		}
+#endif
 
 		if (((GAME_TRACKER->renderFlags & RENDER_FLAG_CHECKERED_FLAG) != 0) ||
 		    (((GAME_ANY_PLAYER_TAP & GARAGE_INPUT_MENU) == 0) && ((CS_BUTTONS_HOLD & GARAGE_INPUT_HORIZONTAL) == 0)))
@@ -532,6 +655,10 @@ void CS_Garage_Init(void)
 	sdata->ptrActiveMenu = menu;
 
 	menu->state &= ~ONLY_DRAW_TITLE;
+
+#if defined(CTR_NATIVE)
+	s_garageEngineStage = GARAGE_ENGINE_CHARACTER;
+#endif
 
 	// 0 = just entered garage
 	CS_Garage_ZoomOut(0);
