@@ -8,7 +8,7 @@ CTR360 is fully playable on real Xbox 360 hardware. Development continues; if so
 
 The earlier Microsoft XDK build is kept on the [`xdk`](https://github.com/dougieprishpreed/ctr360/tree/xdk) branch. It is superseded by this build and no longer maintained.
 
-## What you need porra nenhuma
+## What you need
 
 - An Xbox 360 capable of launching unsigned homebrew XEX files, with a compatible dashboard such as Aurora.
 - A writable USB drive or HDD for the game folder and saves.
