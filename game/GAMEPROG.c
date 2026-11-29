@@ -1,5 +1,12 @@
 #include <common.h>
 
+#if defined(CTR_NATIVE)
+/* Additional Unlocks (Turbocharged feature): earning a gold or platinum relic
+ * on every Adventure track unlocks Penta Penguin. 1 = on (default here),
+ * 0 = off. ctr360.ini: [gameplay] additional_unlocks = 0 turns it off. */
+int gNativeAdditionalUnlocksEnabled = 1;
+#endif
+
 void GAMEPROG_AdvPercent(struct AdvProgress *adv)
 {
 	s32 goldBonus = 0;
@@ -108,6 +115,14 @@ void GAMEPROG_AdvPercent(struct AdvProgress *adv)
 	if (allGoldOrPlatinumRelics)
 	{
 		goldBonus = 1;
+#if defined(CTR_NATIVE)
+		// Only the active profile counts, since the profile menu also calls
+		// this function for every save slot.
+		if (gNativeAdditionalUnlocksEnabled && (adv == &sdata->advProgress))
+		{
+			GAME_PROGRESS.unlocks[0] |= UNLOCK_PENTA;
+		}
+#endif
 	}
 	{
 		struct GameTracker *completedGT = GAME_TRACKER;
