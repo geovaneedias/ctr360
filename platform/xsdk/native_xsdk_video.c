@@ -539,6 +539,8 @@ extern int g_nativeCloseSeams;
 extern int gNativeSkipMaskHints;
 extern int gNativeEnginePlayerProfile[4];
 extern int gNativeEngineMenuEnabled;
+extern int gNativeAdditionalUnlocksEnabled;
+extern int gNativeOxideProbeEnabled;
 extern int NativeEngine_ParseProfile(const char *name);
 static void XvConfig(const char *section,const char *key,const char *value,void *context)
 {
@@ -547,6 +549,8 @@ static void XvConfig(const char *section,const char *key,const char *value,void 
     if(!strcmp(section,"gameplay"))
     {
         if(!strcmp(key,"skip_mask_hints") && (!strcmp(value,"0") || !strcmp(value,"1")))gNativeSkipMaskHints=value[0]=='1';
+        else if(!strcmp(key,"debug_oxide_probe") && (!strcmp(value,"0") || !strcmp(value,"1")))gNativeOxideProbeEnabled=value[0]=='1';
+        else if(!strcmp(key,"additional_unlocks") && (!strcmp(value,"0") || !strcmp(value,"1")))gNativeAdditionalUnlocksEnabled=value[0]=='1';
         else if(!strcmp(key,"engine_menu") && (!strcmp(value,"0") || !strcmp(value,"1")))gNativeEngineMenuEnabled=value[0]=='1';
         else if(!strncmp(key,"engine_p",8) && key[8]>='1' && key[8]<='4' && key[9]==0)gNativeEnginePlayerProfile[key[8]-'1']=NativeEngine_ParseProfile(value);
         return;
@@ -567,7 +571,7 @@ int NativeRenderer_InitialiseRender(char *name,int width,int height,int fullscre
 {
     (void)name;(void)width;(void)height;(void)fullscreen;
     NativeConfig_Read("game:/ctr360.ini",XvConfig,NULL);
-    Platform_Log("[gameplay] skip_mask_hints=%d engine_menu=%d engine_p1..p4=%d,%d,%d,%d (-1 = character default)\n",gNativeSkipMaskHints,gNativeEngineMenuEnabled,
+    Platform_Log("[gameplay] skip_mask_hints=%d engine_menu=%d additional_unlocks=%d engine_p1..p4=%d,%d,%d,%d (-1 = character default)\n",gNativeSkipMaskHints,gNativeEngineMenuEnabled,gNativeAdditionalUnlocksEnabled,
         gNativeEnginePlayerProfile[0],gNativeEnginePlayerProfile[1],gNativeEnginePlayerProfile[2],gNativeEnginePlayerProfile[3]);
     VIDEO_MODE video={0};VdQueryVideoMode(&video);
     NativeHD_WidenSplitScreenHud();

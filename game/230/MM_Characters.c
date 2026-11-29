@@ -967,6 +967,173 @@ static void MM_Characters_EngineMenuDrawLabel(int player, s32 x, s32 y)
 }
 #endif
 
+#if defined(CTR_NATIVE)
+#include <stdlib.h>
+#include <platform/native_log.h>
+#include <platform/native_renderer.h>
+/* Oxide probe (diagnostic, off by default): ctr360.ini [gameplay]
+ * debug_oxide_probe = 1. The first time the character select opens it writes
+ * N. Oxide's racer model files from the disc (ctr_oxide_racer_*.bin), the menu's
+ * video memory (ctr_menu_vram.tga) and a list of the menu's models to the log,
+ * all beside ctr360.log. Nothing is changed in the game. */
+int gNativeOxideProbeEnabled = 0;
+
+static void NativeOxideProbe_Path(char *out, int cap, const char *name)
+{
+	const char *log = Platform_LogGetPath();
+	int dirLen = 0;
+	int i;
+
+	for (i = 0; log[i] != '\0'; i++)
+	{
+		if ((log[i] == '\\') || (log[i] == '/') || (log[i] == ':'))
+		{
+			dirLen = i + 1;
+		}
+	}
+	if ((dirLen + (int)strlen(name) + 1) > cap)
+	{
+		out[0] = '\0';
+		return;
+	}
+	memcpy(out, log, (size_t)dirLen);
+	strcpy(out + dirLen, name);
+}
+
+static void NativeOxideProbe_LogBytes(const char *label, const u8 *data, u32 size)
+{
+	char line[200];
+	u32 i;
+	u32 shown = (size < 48) ? size : 48;
+	int n = 0;
+
+	for (i = 0; i < shown; i++)
+	{
+		n += sprintf(line + n, "%02x", data[i]);
+	}
+	Platform_Log("[oxide-probe] %s first %u bytes: %s\n", label, (unsigned)shown, line);
+
+	// printable names near the start of the file (model names such as "oxide")
+	i = 0;
+	while (i < ((size < 512) ? size : 512))
+	{
+		u32 start = i;
+		while ((i < size) && (i < 512) && (((data[i] >= 'a') && (data[i] <= 'z')) || (data[i] == '_')))
+		{
+			i++;
+		}
+		if ((i - start) >= 4)
+		{
+			char word[40];
+			u32 len = i - start;
+			if (len > 32)
+			{
+				len = 32;
+			}
+			memcpy(word, data + start, len);
+			word[len] = '\0';
+			Platform_Log("[oxide-probe] %s name at 0x%x: %s\n", label, (unsigned)start, word);
+		}
+		i++;
+	}
+}
+
+static void NativeOxideProbe_DumpBigfileEntry(int index, const char *fileName)
+{
+	struct BigHeader *bigfile = sdata->ptrBigfile1;
+	struct BigEntry *entry;
+	u32 size = 0;
+	u32 rounded;
+	u8 *buffer;
+	char path[512];
+	FILE *file;
+
+	if ((bigfile == NULL) || (index < 0) || (index >= bigfile->numEntry))
+	{
+		Platform_Log("[oxide-probe] bigfile entry %d is not available\n", index);
+		return;
+	}
+	entry = BIG_GETENTRY(bigfile);
+	rounded = ((u32)entry[index].size + 2047u) & ~2047u;
+	buffer = (u8 *)malloc(rounded + 2048u);
+	if (buffer == NULL)
+	{
+		Platform_Log("[oxide-probe] no memory for entry %d (%u bytes)\n", index, (unsigned)rounded);
+		return;
+	}
+	LOAD_ReadFile_ex(bigfile, LT_SETADDR, index, buffer, &size, NULL);
+	Platform_Log("[oxide-probe] bigfile entry %d (%s): %u bytes\n", index, fileName, (unsigned)size);
+	NativeOxideProbe_LogBytes(fileName, buffer, size);
+
+	NativeOxideProbe_Path(path, (int)sizeof(path), fileName);
+	file = (path[0] != '\0') ? fopen(path, "wb") : NULL;
+	if (file != NULL)
+	{
+		fwrite(buffer, 1, size, file);
+		fclose(file);
+		Platform_Log("[oxide-probe] wrote %s\n", path);
+	}
+	else
+	{
+		Platform_Log("[oxide-probe] could not write %s\n", path);
+	}
+	free(buffer);
+}
+
+static void NativeOxideProbe_Run(void)
+{
+	static int s_done = 0;
+	struct Level *level1;
+	char key[16];
+	char path[512];
+	int count = 0;
+
+	if (s_done || (MM_CHARACTER_SELECT_MENU_STATE != IN_MENU))
+	{
+		return;
+	}
+	s_done = 1;
+	Platform_Log("[oxide-probe] start\n");
+
+	// 1. Which models does the menu level contain?
+	level1 = GAME_TRACKER->level1;
+	if ((level1 != NULL) && (level1->ptrModelsPtrArray != NULL))
+	{
+		struct Model **models = level1->ptrModelsPtrArray;
+		for (; models[0] != NULL; models++)
+		{
+			char name[17];
+			memcpy(name, models[0]->name, 16);
+			name[16] = '\0';
+			Platform_Log("[oxide-probe] menu model %d: %s id=%d headers=%d\n", count, name, (int)models[0]->id, (int)models[0]->numHeaders);
+			count++;
+			if (count > 400)
+			{
+				break;
+			}
+		}
+	}
+	memset(key, 0, sizeof(key));
+	strcpy(key, "oxide");
+	Platform_Log("[oxide-probe] menu models: %d, oxide in the menu level: %s\n", count, (MM_Characters_GetModelByName(key) != NULL) ? "yes" : "no");
+
+	// 2. N. Oxide's racer model files, straight from the disc
+	NativeOxideProbe_DumpBigfileEntry(BI_RACERMODELHI + NITROS_OXIDE, "ctr_oxide_racer_hi.bin");
+	NativeOxideProbe_DumpBigfileEntry(BI_RACERMODELMED + NITROS_OXIDE, "ctr_oxide_racer_med.bin");
+	NativeOxideProbe_DumpBigfileEntry(BI_RACERMODELLOW + NITROS_OXIDE, "ctr_oxide_racer_low.bin");
+
+	// 3. What is in the menu's video memory right now
+	NativeOxideProbe_Path(path, (int)sizeof(path), "ctr_menu_vram.tga");
+	if (path[0] != '\0')
+	{
+		NativeRenderer_SaveVRAM(path, 0, 0, VRAM_WIDTH, VRAM_HEIGHT, 1);
+		Platform_Log("[oxide-probe] wrote %s\n", path);
+	}
+	Platform_Log("[oxide-probe] done\n");
+	Platform_LogFlush();
+}
+#endif
+
 static inline u8 MM_Characters_ScaleColor(u8 color)
 {
 	return (u8)((int)((u32)color << 2) / 5);
@@ -991,6 +1158,10 @@ void MM_Characters_MenuProc(struct RectMenu *unused)
 	(void)unused;
 #if defined(CTR_NATIVE)
 	MM_Characters_EngineMenuUpdate();
+	if (gNativeOxideProbeEnabled)
+	{
+		NativeOxideProbe_Run();
+	}
 #endif
 
 
