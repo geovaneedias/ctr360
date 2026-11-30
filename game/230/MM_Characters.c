@@ -9,7 +9,12 @@ enum
 	MM_CHARACTER_SELECT_MODEL_MOVE_FP_SHIFT = 0xc,
 	MM_CHARACTER_SELECT_MODEL_MOVE_NEXT = 1,
 	MM_CHARACTER_SELECT_MODEL_MOVE_PREV = -1,
+#if defined(CTR_NATIVE)
+	MM_CHARACTER_SELECT_ICON_COUNT = 0x10,
+	MM_CHARACTER_SELECT_TRANSITION_META_COUNT = 0x16,
+#else
 	MM_CHARACTER_SELECT_ICON_COUNT = 0xf,
+#endif
 	MM_CHARACTER_SELECT_EXPANSION_ICON_FIRST = 0xc,
 	MM_CHARACTER_SELECT_DEFAULT_DRIVER_COUNT = 8,
 	MM_CHARACTER_SELECT_MAX_PLAYERS = 4,
@@ -26,8 +31,13 @@ enum
 	MM_CHARACTER_SELECT_LAYOUT_4P = 3,
 	MM_CHARACTER_SELECT_LAYOUT_1P_LIMITED = 4,
 	MM_CHARACTER_SELECT_LAYOUT_2P_LIMITED = 5,
+#if defined(CTR_NATIVE)
+	MM_CHARACTER_SELECT_TITLE_TRANSITION_INDEX = 0x10,
+	MM_CHARACTER_SELECT_DRIVER_WINDOW_TRANSITION_FIRST = 0x11,
+#else
 	MM_CHARACTER_SELECT_TITLE_TRANSITION_INDEX = 15,
 	MM_CHARACTER_SELECT_DRIVER_WINDOW_TRANSITION_FIRST = 0x10,
+#endif
 	MM_CHARACTER_SELECT_3P_TITLE_X = 0x9c,
 	MM_CHARACTER_SELECT_3P_SELECT_Y = 0x14,
 	MM_CHARACTER_SELECT_3P_CHARACTER_Y = 0x26,
@@ -212,6 +222,272 @@ b32 MM_Characters_boolIsInvalid(s16 *iconPerPlayer, s16 characterID, s32 player)
 }
 
 // Search for character model by string,
+#if defined(CTR_NATIVE)
+#include <stdlib.h>
+#include <string.h>
+#include <platform/native_log.h>
+/* N. Oxide on the character select (Turbocharged feature).
+ * The disc's menu level has no Oxide model, but the disc does hold his racer
+ * model (BI_RACERMODELHI + 15), so it is read from there when the screen asks
+ * for "oxide". Nothing from the game is copied into the source.
+ * ctr360.ini [gameplay] oxide_unlocked = 1 unlocks him (for testing). */
+#define NATIVE_OXIDE_UNLOCK_BIT 37
+
+int gNativeOxideUnlocked = 0;
+
+static struct CharacterSelectMeta s_oxideCharacterSelectMeta1P2P[0x10] = {
+    {128, 96, {0, 4, 8, 1}, 0, 0xFFFF},
+    {192, 96, {1, 5, 0, 2}, 1, 0xFFFF},
+    {256, 96, {2, 6, 1, 3}, 2, 0xFFFF},
+    {320, 96, {3, 7, 2, 9}, 3, 0xFFFF},
+    {128, 135, {0, 12, 10, 5}, 4, 0xFFFF},
+    {192, 135, {1, 13, 4, 6}, 5, 0xFFFF},
+    {256, 135, {2, 14, 5, 7}, 6, 0xFFFF},
+    {320, 135, {3, 15, 6, 11}, 7, 0xFFFF},
+    {64, 96, {8, 10, 8, 0}, 12, 0x5},
+    {384, 96, {9, 11, 3, 9}, 8, 0xA},
+    {64, 135, {8, 10, 10, 4}, 10, 0x7},
+    {384, 135, {9, 15, 7, 11}, 9, 0x8},
+    {128, 174, {4, 12, 12, 13}, 11, 0x9},
+    {192, 174, {5, 13, 12, 14}, 13, 0x6},
+    {256, 174, {6, 14, 13, 15}, 14, 0xB},
+    {320, 174, {7, 15, 14, 11}, 15, NATIVE_OXIDE_UNLOCK_BIT},
+};
+
+static struct CharacterSelectMeta s_oxideCharacterSelectMeta3P[0x10] = {
+    {32, 71, {12, 4, 0, 1}, 0, 0xFFFF},
+    {96, 71, {13, 5, 0, 2}, 1, 0xFFFF},
+    {160, 71, {14, 6, 1, 3}, 2, 0xFFFF},
+    {224, 71, {15, 7, 2, 3}, 3, 0xFFFF},
+    {32, 110, {0, 8, 4, 5}, 4, 0xFFFF},
+    {96, 110, {1, 9, 4, 6}, 5, 0xFFFF},
+    {160, 110, {2, 10, 5, 7}, 6, 0xFFFF},
+    {224, 110, {3, 11, 6, 7}, 7, 0xFFFF},
+    {32, 149, {4, 8, 8, 9}, 12, 0x5},
+    {96, 149, {5, 9, 8, 10}, 8, 0xA},
+    {160, 149, {6, 10, 9, 11}, 10, 0x7},
+    {224, 149, {7, 11, 10, 11}, 9, 0x8},
+    {32, 32, {12, 0, 12, 13}, 11, 0x9},
+    {96, 32, {13, 1, 12, 14}, 13, 0x6},
+    {160, 32, {14, 2, 13, 15}, 14, 0xB},
+    {224, 32, {15, 3, 14, 15}, 15, NATIVE_OXIDE_UNLOCK_BIT},
+};
+
+static struct CharacterSelectMeta s_oxideCharacterSelectMeta4P[0x10] = {
+    {128, 71, {0, 4, 10, 1}, 0, 0xFFFF},
+    {192, 71, {14, 5, 0, 2}, 1, 0xFFFF},
+    {256, 71, {15, 6, 1, 3}, 2, 0xFFFF},
+    {320, 71, {3, 7, 2, 11}, 3, 0xFFFF},
+    {128, 110, {0, 4, 12, 5}, 4, 0xFFFF},
+    {192, 110, {1, 8, 4, 6}, 5, 0xFFFF},
+    {256, 110, {2, 9, 5, 7}, 6, 0xFFFF},
+    {320, 110, {3, 7, 6, 13}, 7, 0xFFFF},
+    {192, 149, {5, 8, 8, 9}, 12, 0x5},
+    {256, 149, {6, 9, 8, 9}, 14, 0xB},
+    {64, 71, {10, 12, 10, 0}, 10, 0x7},
+    {384, 71, {11, 13, 3, 11}, 9, 0x8},
+    {64, 110, {10, 12, 12, 4}, 11, 0x9},
+    {384, 110, {11, 13, 7, 13}, 8, 0xA},
+    {192, 32, {14, 1, 14, 15}, 13, 0x6},
+    {256, 32, {15, 2, 14, 15}, 15, NATIVE_OXIDE_UNLOCK_BIT},
+};
+
+/* The limited 1P/2P layout (few characters unlocked) has 15 entries. The screen
+ * now walks 16, so it gets one extra entry for Oxide; it is never drawn there,
+ * because unlocking him switches the screen to the full layout. */
+static struct CharacterSelectMeta s_oxideCharacterSelectMetaLimited[0x10];
+static int s_oxideLimitedMetaReady;
+
+static struct CharacterSelectMeta *MM_Characters_GetOxideMetaForLayout(int layoutIndex)
+{
+	switch (layoutIndex)
+	{
+	case 0:
+	case 1:
+		return s_oxideCharacterSelectMeta1P2P;
+	case 2:
+		return s_oxideCharacterSelectMeta3P;
+	case 3:
+		return s_oxideCharacterSelectMeta4P;
+	default:
+		if (!s_oxideLimitedMetaReady)
+		{
+			memcpy(s_oxideCharacterSelectMetaLimited, D230.characterSelectMeta1P2PLimited, sizeof(D230.characterSelectMeta1P2PLimited));
+			memset(&s_oxideCharacterSelectMetaLimited[0xF], 0, sizeof(s_oxideCharacterSelectMetaLimited[0xF]));
+			s_oxideCharacterSelectMetaLimited[0xF].characterID = NITROS_OXIDE;
+			s_oxideCharacterSelectMetaLimited[0xF].unlockFlags = NATIVE_OXIDE_UNLOCK_BIT;
+			s_oxideLimitedMetaReady = 1;
+		}
+		return s_oxideCharacterSelectMetaLimited;
+	}
+}
+
+static struct TransitionMeta s_oxideCharacterSelectTransition1P2P[MM_CHARACTER_SELECT_TRANSITION_META_COUNT];
+static struct TransitionMeta s_oxideCharacterSelectTransition3P[MM_CHARACTER_SELECT_TRANSITION_META_COUNT];
+static struct TransitionMeta s_oxideCharacterSelectTransition4P[MM_CHARACTER_SELECT_TRANSITION_META_COUNT];
+static int s_oxideCharacterSelectTransitionsReady;
+
+/* The original tables have 0x15 entries: 15 icons, the title, then the driver
+ * windows. Each copy gets one more entry for Oxide's icon, before the title. */
+static void MM_Characters_InitOxideTransitions(void)
+{
+	struct TransitionMeta *sources[3];
+	struct TransitionMeta *destinations[3];
+	static const s16 oxideHeadStarts[3] = {1, 5, 3};
+	int layout;
+	int i;
+
+	if (s_oxideCharacterSelectTransitionsReady)
+	{
+		return;
+	}
+	sources[0] = D230.characterSelectTransition1P2P;
+	sources[1] = D230.characterSelectTransition3P;
+	sources[2] = D230.characterSelectTransition4P;
+	destinations[0] = s_oxideCharacterSelectTransition1P2P;
+	destinations[1] = s_oxideCharacterSelectTransition3P;
+	destinations[2] = s_oxideCharacterSelectTransition4P;
+
+	for (layout = 0; layout < 3; layout++)
+	{
+		struct TransitionMeta *src = sources[layout];
+		struct TransitionMeta *dst = destinations[layout];
+
+		for (i = 0; i < 0xf; i++)
+		{
+			dst[i] = src[i];
+		}
+		dst[0xf].distX = src[0xe].distX;
+		dst[0xf].distY = src[0xe].distY;
+		dst[0xf].headStart = oxideHeadStarts[layout];
+		dst[0xf].currX = 0;
+		dst[0xf].currY = 0;
+		for (i = 0xf; i < 0x15; i++)
+		{
+			dst[i + 1] = src[i];
+		}
+	}
+	s_oxideCharacterSelectTransitionsReady = 1;
+}
+
+static struct TransitionMeta *MM_Characters_GetOxideTransitionsForPlayerCount(int numPlayers)
+{
+	MM_Characters_InitOxideTransitions();
+	if (numPlayers <= 2)
+	{
+		return s_oxideCharacterSelectTransition1P2P;
+	}
+	if (numPlayers == 3)
+	{
+		return s_oxideCharacterSelectTransition3P;
+	}
+	return s_oxideCharacterSelectTransition4P;
+}
+
+/* The disc file is: a word holding the pointer map's offset, the model, then
+ * the pointer map. Checks that before anything is patched. */
+static int MM_Characters_OxideCheckFile(const u8 *fileBuf, u32 fileSize, u32 *ptrMapOffsetOut, u32 *numPtrsOut)
+{
+	u32 ptrMapOffset;
+	u32 numBytes;
+
+	if (fileSize < (sizeof(u32) + sizeof(struct DramPointerMap)))
+	{
+		return 0;
+	}
+	memcpy(&ptrMapOffset, fileBuf, sizeof(u32));
+	if ((ptrMapOffset & 3) != 0 || ptrMapOffset > (fileSize - sizeof(u32) - sizeof(struct DramPointerMap)))
+	{
+		return 0;
+	}
+	memcpy(&numBytes, fileBuf + sizeof(u32) + ptrMapOffset, sizeof(u32));
+	if ((numBytes & 3) != 0 || numBytes > (fileSize - sizeof(u32) - ptrMapOffset - sizeof(struct DramPointerMap)))
+	{
+		return 0;
+	}
+	*ptrMapOffsetOut = ptrMapOffset;
+	*numPtrsOut = numBytes >> DRAM_POINTER_MAP_WORD_SHIFT;
+	return 1;
+}
+
+/* The menu draws Oxide's racer model smaller (5/8) so he fits the window.
+ * The scale is stored in little-endian order on every platform. */
+static void MM_Characters_OxideScaleHeader(struct ModelHeader *header)
+{
+	s16 value;
+
+	value = (s16)CTR_ReadU16LE(&header->scale.x);
+	CTR_WriteU16LE(&header->scale.x, (u16)((value * 5) >> 3));
+	value = (s16)CTR_ReadU16LE(&header->scale.y);
+	CTR_WriteU16LE(&header->scale.y, (u16)((value * 5) >> 3));
+	value = (s16)CTR_ReadU16LE(&header->scale.z);
+	CTR_WriteU16LE(&header->scale.z, (u16)((value * 5) >> 3));
+}
+
+static struct Model *s_oxideCharacterSelectModel;
+static int s_oxideCharacterSelectModelTried;
+
+static struct Model *MM_Characters_GetOxideMenuModel(void)
+{
+	struct BigHeader *bigfile;
+	struct BigEntry *entry;
+	struct Model *model;
+	struct DramPointerMap *ptrMap;
+	u32 fileSize = 0;
+	u32 rounded;
+	u32 ptrMapOffset;
+	u32 numPtrs;
+	u8 *fileBuf;
+	u8 *modelBuf;
+	int index;
+
+	if (s_oxideCharacterSelectModelTried)
+	{
+		return s_oxideCharacterSelectModel;
+	}
+	s_oxideCharacterSelectModelTried = 1;
+
+	bigfile = sdata->ptrBigfile1;
+	index = BI_RACERMODELHI + NITROS_OXIDE;
+	if ((bigfile == NULL) || (index >= bigfile->numEntry))
+	{
+		Platform_Log("[oxide] racer model %d is not on the disc\n", index);
+		return NULL;
+	}
+	entry = BIG_GETENTRY(bigfile);
+	rounded = ((u32)entry[index].size + 2047u) & ~2047u;
+	fileBuf = (u8 *)malloc(rounded + 2048u);
+	if (fileBuf == NULL)
+	{
+		Platform_Log("[oxide] no memory for the racer model (%u bytes)\n", (unsigned)rounded);
+		return NULL;
+	}
+	LOAD_ReadFile_ex(bigfile, LT_SETADDR, index, fileBuf, &fileSize, NULL);
+
+	if (!MM_Characters_OxideCheckFile(fileBuf, fileSize, &ptrMapOffset, &numPtrs))
+	{
+		Platform_Log("[oxide] racer model %d has an unexpected layout (%u bytes), not used\n", index, (unsigned)fileSize);
+		free(fileBuf);
+		return NULL;
+	}
+	modelBuf = fileBuf + sizeof(u32);
+	ptrMap = (struct DramPointerMap *)(modelBuf + ptrMapOffset);
+	LOAD_RunPtrMap((char *)modelBuf, DRAM_GETOFFSETS(ptrMap), (int)numPtrs);
+
+	model = (struct Model *)modelBuf;
+	if ((model->headers == NULL) || (model->numHeaders <= 0))
+	{
+		Platform_Log("[oxide] racer model %d has no headers, not used\n", index);
+		free(fileBuf);
+		return NULL;
+	}
+	MM_Characters_OxideScaleHeader(&model->headers[0]);
+	s_oxideCharacterSelectModel = model;
+	Platform_Log("[oxide] menu model loaded from the disc (%u bytes, %u pointers)\n", (unsigned)fileSize, (unsigned)numPtrs);
+	return model;
+}
+#endif
+
 // specific to main menu lev, altered in oxide mod
 struct Model *MM_Characters_GetModelByName(const char *name)
 {
@@ -246,6 +522,17 @@ struct Model *MM_Characters_GetModelByName(const char *name)
 			}
 		}
 	}
+
+#if defined(CTR_NATIVE)
+	if (model == NULL)
+	{
+		static const char oxideKey[16] = "oxide";
+		if (memcmp(name, oxideKey, sizeof(oxideKey)) == 0)
+		{
+			model = MM_Characters_GetOxideMenuModel();
+		}
+	}
+#endif
 
 	return model;
 }
@@ -454,6 +741,10 @@ LAB_Characters_DrawWindows_Loop:
 
 	driverInst->animFrame = 0;
 	driverInst->animIndex = 0;
+#if defined(CTR_NATIVE)
+	// N. Oxide's kart has no wheels (the same rule the ghost replay uses)
+	GAME_TRACKER->drivers[(int)playerIndex]->wheelSize = (*currCharacterID != NITROS_OXIDE) ? 0xccc : 0;
+#endif
 
 	model = MM_Characters_GetModelByName(characterMetadata[(int)*currCharacterID].name_Debug);
 
@@ -590,7 +881,15 @@ void MM_Characters_SetMenuLayout(void)
 	expandRoster = false;
 	iconIndex = MM_CHARACTER_SELECT_EXPANSION_ICON_FIRST;
 	progress = &GAME_PROGRESS;
+#if defined(CTR_NATIVE)
+	meta1P2P = s_oxideCharacterSelectMeta1P2P;
+	if (gNativeOxideUnlocked)
+	{
+		progress->unlocks[1] |= (1u << (NATIVE_OXIDE_UNLOCK_BIT & 31));
+	}
+#else
 	meta1P2P = MM_CHARACTER_SELECT_META_1P2P;
+#endif
 
 	layoutIndex = GAME_TRACKER->numPlyrNextGame - 1;
 
@@ -625,7 +924,11 @@ void MM_Characters_SetMenuLayout(void)
 	MM_CHARACTER_SELECT_LAYOUT_INDEX = layoutIndex;
 
 	MM_ACTIVE_CHARACTER_SELECT_WINDOW_POS = MM_CHARACTER_SELECT_WINDOW_POS_BY_LAYOUT[layoutIndex];
+#if defined(CTR_NATIVE)
+	MM_ACTIVE_CHARACTER_SELECT_META = MM_Characters_GetOxideMetaForLayout(layoutIndex);
+#else
 	MM_ACTIVE_CHARACTER_SELECT_META = MM_CHARACTER_SELECT_META_BY_LAYOUT[layoutIndex];
+#endif
 
 	MM_CHARACTER_SELECT_WINDOW_WIDTH = MM_CHARACTER_SELECT_LAYOUT_WINDOW_W[layoutIndex];
 	MM_CHARACTER_SELECT_WINDOW_HEIGHT = MM_CHARACTER_SELECT_LAYOUT_WINDOW_H[layoutIndex];
@@ -633,7 +936,11 @@ void MM_Characters_SetMenuLayout(void)
 	MM_CHARACTER_SELECT_DRIVER_POS.y = MM_CHARACTER_SELECT_LAYOUT_DRIVER_POS_Y[layoutIndex];
 	MM_CHARACTER_SELECT_DRIVER_POS.z = MM_CHARACTER_SELECT_LAYOUT_DRIVER_POS_Z[layoutIndex];
 
+#if defined(CTR_NATIVE)
+	MM_CHARACTER_SELECT_TRANSITION_META = MM_Characters_GetOxideTransitionsForPlayerCount(GAME_TRACKER->numPlyrNextGame);
+#else
 	MM_CHARACTER_SELECT_TRANSITION_META = MM_CHARACTER_SELECT_TRANSITION_BY_PLAYER_COUNT[GAME_TRACKER->numPlyrNextGame - 1];
+#endif
 }
 void MM_Characters_BackupIDs(void)
 {
