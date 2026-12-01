@@ -235,6 +235,23 @@ b32 MM_Characters_boolIsInvalid(s16 *iconPerPlayer, s16 characterID, s32 player)
 
 int gNativeOxideUnlocked = 0;
 
+/* The menu shows Oxide's racer model, whose animations are the race ones:
+ * 0 "turn" (21 frames, 10 is straight ahead), 1 "reverse", 2 "bump", 3 "jump".
+ * ctr360.ini [gameplay] oxide_menu_pose picks what the menu shows. */
+int gNativeOxideMenuPose = 0;
+
+static void MM_Characters_OxideMenuPose(int pose, s16 *animIndex, s16 *animFrame)
+{
+	static const s16 poses[5][2] = {{0, 10}, {1, 0}, {0, 0}, {3, 0}, {2, 0}};
+
+	if ((pose < 0) || (pose > 4))
+	{
+		pose = 0;
+	}
+	*animIndex = poses[pose][0];
+	*animFrame = poses[pose][1];
+}
+
 static struct CharacterSelectMeta s_oxideCharacterSelectMeta1P2P[0x10] = {
     {128, 96, {0, 4, 8, 1}, 0, 0xFFFF},
     {192, 96, {1, 5, 0, 2}, 1, 0xFFFF},
@@ -744,6 +761,16 @@ LAB_Characters_DrawWindows_Loop:
 #if defined(CTR_NATIVE)
 	// N. Oxide's kart has no wheels (the same rule the ghost replay uses)
 	GAME_TRACKER->drivers[(int)playerIndex]->wheelSize = (*currCharacterID != NITROS_OXIDE) ? 0xccc : 0;
+	if (*currCharacterID == NITROS_OXIDE)
+	{
+		// his racer model starts in the "turn" animation's first frame (full left turn)
+		s16 poseAnim;
+		s16 poseFrame;
+
+		MM_Characters_OxideMenuPose(gNativeOxideMenuPose, &poseAnim, &poseFrame);
+		driverInst->animIndex = (u8)poseAnim;
+		driverInst->animFrame = poseFrame;
+	}
 #endif
 
 	model = MM_Characters_GetModelByName(characterMetadata[(int)*currCharacterID].name_Debug);

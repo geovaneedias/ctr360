@@ -542,6 +542,7 @@ extern int gNativeEngineMenuEnabled;
 extern int gNativeAdditionalUnlocksEnabled;
 extern int gNativeOxideProbeEnabled;
 extern int gNativeOxideUnlocked;
+extern int gNativeOxideMenuPose;
 extern int NativeEngine_ParseProfile(const char *name);
 static void XvConfig(const char *section,const char *key,const char *value,void *context)
 {
@@ -550,6 +551,7 @@ static void XvConfig(const char *section,const char *key,const char *value,void 
     if(!strcmp(section,"gameplay"))
     {
         if(!strcmp(key,"skip_mask_hints") && (!strcmp(value,"0") || !strcmp(value,"1")))gNativeSkipMaskHints=value[0]=='1';
+        else if(!strcmp(key,"oxide_menu_pose") && value[0]>='0' && value[0]<='4' && value[1]==0)gNativeOxideMenuPose=value[0]-'0';
         else if(!strcmp(key,"oxide_unlocked") && (!strcmp(value,"0") || !strcmp(value,"1")))gNativeOxideUnlocked=value[0]=='1';
         else if(!strcmp(key,"debug_oxide_probe") && (!strcmp(value,"0") || !strcmp(value,"1")))gNativeOxideProbeEnabled=value[0]=='1';
         else if(!strcmp(key,"additional_unlocks") && (!strcmp(value,"0") || !strcmp(value,"1")))gNativeAdditionalUnlocksEnabled=value[0]=='1';

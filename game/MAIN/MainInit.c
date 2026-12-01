@@ -210,6 +210,58 @@ EndFunc:
 	gGT->otSwapchainDB[1] = MEMPACK_AllocMem(size, NULL); // "ot2"
 }
 
+#if defined(CTR_NATIVE)
+#include <string.h>
+/* N. Oxide as a human player needs more room than the level loader leaves in
+ * the main heap on the largest tracks (Mystery Caves and Polar Pass hung while
+ * loading). The two stack pools are therefore kept in fixed arrays instead of
+ * the heap, as the Turbocharged does, which returns about 20 KB to the loader. */
+enum
+{
+	MAININIT_OXIDE_SMALL_STACK_MAX_ITEMS = (0x1000 * 0x19) >> 10,
+	MAININIT_OXIDE_LARGE_STACK_MAX_ITEMS = 0x1000 >> 9,
+};
+
+static u32 s_oxideSmallStackPool[(MAININIT_OXIDE_SMALL_STACK_MAX_ITEMS * THREAD_SMALL_STACK_SIZE + 3) / 4];
+static u32 s_oxideLargeStackPool[(MAININIT_OXIDE_LARGE_STACK_MAX_ITEMS * THREAD_LARGE_STACK_SIZE + 3) / 4];
+
+static int MainInit_HasPlayableOxide(const struct GameTracker *gGT)
+{
+	int i;
+
+	if ((gGT == NULL) || ((gGT->gameMode1 & MAIN_MENU) != 0))
+	{
+		return 0;
+	}
+	for (i = 0; i < gGT->numPlyrCurrGame; i++)
+	{
+		if (data.characterIDs[i] == NITROS_OXIDE)
+		{
+			return 1;
+		}
+	}
+	return 0;
+}
+
+static void MainInit_JitPoolInitExternal(struct JitPool *pool, int maxItems, int itemSize, void *storage, int storageSize)
+{
+	memset(pool, 0, sizeof(*pool));
+	pool->maxItems = maxItems;
+	pool->itemSize = itemSize;
+	pool->poolSize = maxItems * itemSize;
+
+	if (pool->poolSize > storageSize)
+	{
+		// too small for this request: use the heap as usual
+		JitPool_Init(pool, maxItems, itemSize, NULL);
+		return;
+	}
+
+	pool->ptrPoolData = storage;
+	JitPool_Clear(pool);
+}
+#endif
+
 void MainInit_JitPoolsNew(struct GameTracker *gGT)
 {
 	u32 gameMode = gGT->gameMode1;
@@ -242,7 +294,19 @@ void MainInit_JitPoolsNew(struct GameTracker *gGT)
 	JitPool_Init(&gGT->JitPools.thread, (renderBucketSize * 3) >> 7, sizeof(struct Thread), rdata.s_ThreadPool);
 	JitPool_Init(&gGT->JitPools.instance, renderBucketSize >> 5, sizeof(struct Instance) + (sizeof(struct InstDrawPerPlayer) * gGT->numPlyrCurrGame),
 	             rdata.s_InstancePool);
-	JitPool_Init(&gGT->JitPools.smallStack, (poolScale * 0x19) >> 10, THREAD_SMALL_STACK_SIZE, rdata.s_SmallStackPool);
+#if defined(CTR_NATIVE)
+	int useOxideExternalPools = MainInit_HasPlayableOxide(gGT);
+
+	if (useOxideExternalPools)
+	{
+		MainInit_JitPoolInitExternal(&gGT->JitPools.smallStack, (poolScale * 0x19) >> 10, THREAD_SMALL_STACK_SIZE, s_oxideSmallStackPool,
+		                             sizeof(s_oxideSmallStackPool));
+	}
+	else
+#endif
+	{
+		JitPool_Init(&gGT->JitPools.smallStack, (poolScale * 0x19) >> 10, THREAD_SMALL_STACK_SIZE, rdata.s_SmallStackPool);
+	}
 	JitPool_Init(&gGT->JitPools.mediumStack, poolScale >> 7, THREAD_MEDIUM_STACK_SIZE, rdata.s_MediumStackPool);
 
 	int numDriver = poolScale >> 9;
@@ -250,7 +314,17 @@ void MainInit_JitPoolsNew(struct GameTracker *gGT)
 	{
 		numDriver = 4;
 	}
-	JitPool_Init(&gGT->JitPools.largeStack, numDriver, THREAD_LARGE_STACK_SIZE, rdata.s_LargeStackPool);
+#if defined(CTR_NATIVE)
+	if (useOxideExternalPools)
+	{
+		MainInit_JitPoolInitExternal(&gGT->JitPools.largeStack, numDriver, THREAD_LARGE_STACK_SIZE, s_oxideLargeStackPool,
+		                             sizeof(s_oxideLargeStackPool));
+	}
+	else
+#endif
+	{
+		JitPool_Init(&gGT->JitPools.largeStack, numDriver, THREAD_LARGE_STACK_SIZE, rdata.s_LargeStackPool);
+	}
 
 	int numParticle = poolScale >> 5;
 	JitPool_Init(&gGT->JitPools.particle, numParticle, sizeof(struct Particle), rdata.s_ParticlePool);
