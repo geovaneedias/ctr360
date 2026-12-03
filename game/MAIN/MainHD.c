@@ -186,6 +186,56 @@ void NativeHD_WidenSplitScreenHud(void)
     }
 }
 
+/* One and two players: the squeeze keeps the whole authored layout inside
+ * the middle 4:3, so the place number, laps, fruit, meters and the minimap sit
+ * in the screen's middle with empty picture on both sides. Spread the layout
+ * across the screen: each element moves out from the layout's centre (x 256)
+ * by NativeHD hud_spread percent of its distance from it, so the outermost
+ * ones land near the title-safe edge (22 percent puts x 10 at -44 and x 501 at
+ * 555, like the 55 units above) and the centre stays. An element and its
+ * companions move together so they keep their spacing: the weapon and its
+ * shine; the fruit, its count and shine; the place number and its suffix. The
+ * tables are the 1P and 2P ones; the 3 and 4-player ones are widened above.
+ * ctr360.ini [graphics] hud_spread = 0 turns this off. Widescreen only. */
+int g_nativeHudSpread = 22;
+
+int NativeHD_HudSpreadX(int x)
+{
+    int delta;
+    if (!g_nativeHDWidescreen || g_nativeHudSpread <= 0) return 0;
+    delta = (x - 256) * g_nativeHudSpread;
+    return delta >= 0 ? (delta + 50) / 100 : -((50 - delta) / 100);
+}
+
+/* The race clock keeps its position in an unsigned 16-bit value, so it stops
+ * at x 0, which lines up with the place number's new place. */
+int NativeHD_HudClockX(int x)
+{
+    int moved = x + NativeHD_HudSpreadX(x);
+    return moved < 0 ? 0 : moved;
+}
+
+void NativeHD_WidenSingleScreenHud(void)
+{
+    static int widened;
+    struct UiElement2D *tables[3] = {data.hud_1P_P1, data.hud_2P_P1, data.hud_2P_P2};
+    int table, slot;
+    if (widened || !g_nativeHDWidescreen || g_nativeHudSpread <= 0) return;
+    widened = 1;
+    for (table = 0; table < 3; table++)
+    {
+        struct UiElement2D *elements = tables[table];
+        int delta[UI_HUD_SLOT_COUNT];
+        for (slot = 0; slot < UI_HUD_SLOT_COUNT; slot++) delta[slot] = NativeHD_HudSpreadX(elements[slot].x);
+        /* companions follow their anchor, from the authored positions */
+        delta[UI_HUD_SLOT_BATTLE_WEAPON_BG] = delta[UI_HUD_SLOT_WEAPON];
+        delta[UI_HUD_SLOT_WUMPA_COUNT] = delta[UI_HUD_SLOT_FRUIT_MODEL];
+        delta[UI_HUD_SLOT_RACING_WEAPON_BG] = delta[UI_HUD_SLOT_FRUIT_MODEL];
+        delta[UI_HUD_SLOT_RANK] = delta[UI_HUD_SLOT_BIG1];
+        for (slot = 0; slot < UI_HUD_SLOT_COUNT; slot++) elements[slot].x = (s16)(elements[slot].x + delta[slot]);
+    }
+}
+
 /* Where HUD text centred on a viewport goes. Centred on a 3/4-player
  * viewport, the squeeze put it 81 pixels towards the screen's middle; aim
  * it at the viewport's own centre instead. */

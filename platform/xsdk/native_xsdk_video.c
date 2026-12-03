@@ -536,6 +536,7 @@ static void XvCreatePasses(void)
     }
 }
 extern int g_nativeCloseSeams;
+extern int g_nativeHudSpread;
 extern int gNativeSkipMaskHints;
 extern int gNativeEnginePlayerProfile[4];
 extern int gNativeEngineMenuEnabled;
@@ -560,6 +561,9 @@ static void XvConfig(const char *section,const char *key,const char *value,void 
         return;
     }
     if(strcmp(section,"graphics"))return;
+    /* hud_spread = 0..40: how far the 1/2-player HUD spreads towards the screen's sides (percent, 22 is the default; 0 keeps it in the middle). */
+    if(!strcmp(key,"hud_spread")){int digits=value[0]>='0' && value[0]<='9' && (value[1]==0 || (value[1]>='0' && value[1]<='9' && value[2]==0));
+        if(digits){int v=value[1]?(value[0]-'0')*10+(value[1]-'0'):value[0]-'0';g_nativeHudSpread=v>40?40:v;}return;}
     // interpolation = 2 keeps menus, the hub, cutscenes and results at 30 FPS.
     if(!strcmp(key,"interpolation") && !strcmp(value,"2")){g_nativeHDEnableInterpolation=2;return;}
     if(strcmp(value,"0") && strcmp(value,"1"))return;
@@ -579,6 +583,8 @@ int NativeRenderer_InitialiseRender(char *name,int width,int height,int fullscre
         gNativeEnginePlayerProfile[0],gNativeEnginePlayerProfile[1],gNativeEnginePlayerProfile[2],gNativeEnginePlayerProfile[3]);
     VIDEO_MODE video={0};VdQueryVideoMode(&video);
     NativeHD_WidenSplitScreenHud();
+    NativeHD_WidenSingleScreenHud();
+    Platform_Log("[graphics] hud_spread=%d percent (1/2-player HUD; 0 = in the middle)\n",g_nativeHudSpread);
     Platform_Log("[graphics] interpolation=%d steady=%d texture_filter=%d edge_aa=%d widescreen=%d close_seams=%d output=%ux%u%s self_test=%d screenshot=%d\n",
         g_nativeHDEnableInterpolation,xvSteady,g_cfg_bilinearFiltering,xvEdgeAA,g_nativeHDWidescreen,g_nativeCloseSeams,
         (unsigned)video.display_width,(unsigned)video.display_height,video.is_widescreen?" widescreen":"",xvSelfTest,xvScreenshots);

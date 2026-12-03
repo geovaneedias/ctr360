@@ -562,7 +562,14 @@ void UI_RenderFrame_Racing()
 	{
 		playerStruct = gGT->drivers[0];
 
+#if defined(CTR_NATIVE)
+		{
+			extern int NativeHD_HudClockX(int x);
+			UI_DrawRaceClock(NativeHD_HudClockX(0x14), 8, UI_RACE_CLOCK_SHOW_CURRENT_TIME, playerStruct);
+		}
+#else
 		UI_DrawRaceClock(0x14, 8, UI_RACE_CLOCK_SHOW_CURRENT_TIME, playerStruct);
+#endif
 
 		turboThread = 0;
 		turboThreadObject = 0;
@@ -757,6 +764,16 @@ void UI_RenderFrame_Racing()
 		{
 			local_30[0] = 0;
 
+#if defined(CTR_NATIVE)
+			{
+				// Widescreen: the 1-player map moves out with the rest of the HUD,
+				// and the icons drawn on it (UI_Map_GetIconPos) move with it.
+				extern int NativeHD_HudSpreadX(int x);
+				extern int gNativeHudMapShiftX;
+				gNativeHudMapShiftX = (numPlyr == 1) ? NativeHD_HudSpreadX(500) : 0;
+			}
+#endif
+
 			UI_Map_DrawDrivers(levPtrMap, gGT->threadBuckets[PLAYER].thread, local_30);
 			UI_Map_DrawDrivers(levPtrMap, gGT->threadBuckets[ROBOT].thread, local_30);
 
@@ -772,6 +789,13 @@ void UI_RenderFrame_Racing()
 				mapPosX -= 60;
 				mapPosY += 10;
 			}
+
+#if defined(CTR_NATIVE)
+			{
+				extern int gNativeHudMapShiftX;
+				mapPosX += gNativeHudMapShiftX;
+			}
+#endif
 
 			// Draw the map
 			UI_Map_DrawMap(
@@ -789,6 +813,13 @@ void UI_RenderFrame_Racing()
 
 			    // color, in this case white
 			    1);
+
+#if defined(CTR_NATIVE)
+			{
+				extern int gNativeHudMapShiftX;
+				gNativeHudMapShiftX = 0;
+			}
+#endif
 		}
 	}
 

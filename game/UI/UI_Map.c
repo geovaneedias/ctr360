@@ -145,6 +145,13 @@ void UI_Map_DrawMap_ExtraFunc(struct Icon *icon, POLY_FT4 *p, s16 posX, s16 empt
 	AddPrim(otMem, p);
 }
 
+#if defined(CTR_NATIVE)
+/* How far the 1-player race map was moved in widescreen (UI_RenderFrame); its
+ * icons are placed from the level's own start position, so they follow it.
+ * Zero everywhere else, such as the Adventure hub's map. */
+int gNativeHudMapShiftX = 0;
+#endif
+
 void UI_Map_GetIconPos(struct UIMap *map, int *posX, int *posY)
 {
 	s16 mode;
@@ -199,6 +206,9 @@ void UI_Map_GetIconPos(struct UIMap *map, int *posX, int *posY)
 	}
 
 	*posX = map->iconStartX + addX;
+#if defined(CTR_NATIVE)
+	*posX += gNativeHudMapShiftX;
+#endif
 	*posY = map->iconStartY + addY - UI_MAP_ICON_Y_OFFSET;
 	return;
 }
